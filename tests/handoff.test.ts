@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert";
-import { buildHandoff, sanitizeVenueProfile, HANDOFF_PART_LIMIT } from "../src/core/handoff.js";
+import { buildHandoff, sanitizeVenueProfile, fromSiteProfile, HANDOFF_PART_LIMIT } from "../src/core/handoff.js";
 import { createServer } from "../src/server.js";
 import { loadConfig } from "../src/config.js";
 
@@ -78,4 +78,37 @@ test("handoff: /api/v1/handoff returns JSON, markdown download and 404", async (
 
   const missing = await app.inject({ method: "GET", url: "/api/v1/handoff?service=nope" });
   assert.strictEqual(missing.statusCode, 404);
+});
+
+test("handoff: site profile maps cameras, inputs, outputs and tallies without addresses or credentials", () => {
+  const venue = fromSiteProfile({
+    schema: 1,
+    venue: { name: "Testikirkko", city: "Testi" },
+    devices: {
+      videoSwitcher: {
+        ip: "192.0.2.20",
+        inputs: {
+          1: { name: "KAM1", role: "Alttari PTZ camera" },
+          5: { name: "Unused", status: "unused" },
+        },
+      },
+      cameras: [
+        { id: "cam-1", name: "Alttarikamera (Camera 1)", ip: "192.0.2.21", streaming: { pushUrl: "rtmp://192.0.2.21/live" } },
+      ],
+      videoMatrix: {
+        outputs: { 1: { name: "Sali Vasen", sink: "Projector", description: "Left screen" } },
+      },
+      encoder: { credentials: { user: "admin", password: "hunter2" } },
+      tallies: { units: [{ id: 1, targetCamera: "cam-1" }] },
+    },
+  });
+  const text = JSON.stringify(venue);
+  assert.ok(!text.includes("192.0.2"));
+  assert.ok(!text.includes("hunter2"));
+  assert.ok(!text.includes("rtmp"));
+  assert.strictEqual(venue.name, "Testikirkko");
+  assert.deepStrictEqual(venue.cameras[0], { id: "1", label: "Alttarikamera (Camera 1)", presets: ["altar", "wide"] });
+  assert.deepStrictEqual(venue.switcherInputs, [{ id: "1", label: "Alttari PTZ camera" }]);
+  assert.strictEqual(venue.screens[0].label, "Sali Vasen");
+  assert.strictEqual(venue.tallyUnits[0].id, "1");
 });

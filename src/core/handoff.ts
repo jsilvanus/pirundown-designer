@@ -102,11 +102,78 @@ export function sanitizeVenueProfile(raw: unknown): VenueProfile {
   };
 }
 
+const asRecord = (v: unknown): Record<string, unknown> =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+const asList = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : [];
+
+/** Default preset names for the standard camera positions (not part of the site profile). */
+const STANDARD_PRESETS: Record<string, string[]> = {
+  "1": ["altar", "wide"],
+  "2": ["pulpit", "ambo"],
+  "3": ["organ"],
+};
+
+/**
+ * Map the Pi Ecosystem site profile (piecosystem site-profile-spec, e.g. the
+ * keskuskirkko venue-profile.yaml) to the venue view. Only labels and ids are
+ * taken. Addresses, ports, stream URLs and credentials are never read.
+ */
+export function fromSiteProfile(raw: unknown): VenueProfile {
+  const root = asRecord(raw);
+  const venue = asRecord(root.venue);
+  const devices = asRecord(root.devices);
+  const switcher = asRecord(devices.videoSwitcher);
+  const matrix = asRecord(devices.videoMatrix);
+  const tallies = asRecord(devices.tallies);
+
+  const cameras = asList(devices.cameras).flatMap((c) => {
+    const num = String(c.id ?? "").match(/(\d+)$/)?.[1];
+    const label = cleanString(c.name) ?? cleanString(c.id);
+    if (!num || !label) return [];
+    return [{ id: num, label, presets: STANDARD_PRESETS[num] ?? [] }];
+  });
+
+  const inputsRec = asRecord(switcher.inputs);
+  const switcherInputs: VenueItem[] = Object.entries(inputsRec).flatMap(([key, value]) => {
+    const e = asRecord(value);
+    if (e.status === "unused") return [];
+    const label = cleanString(e.role) ?? cleanString(e.name);
+    return label ? [{ id: key, label }] : [];
+  });
+
+  const outputsRec = asRecord(matrix.outputs);
+  const screens: VenueItem[] = Object.entries(outputsRec).flatMap(([key, value]) => {
+    const e = asRecord(value);
+    const label = cleanString(e.name);
+    const notes = cleanString(e.description);
+    return label ? [{ id: key, label, ...(notes ? { notes } : {}) }] : [];
+  });
+
+  const tallyUnits: VenueItem[] = asList(tallies.units).flatMap((u) => {
+    const id = cleanString(u.id);
+    const target = cleanString(u.targetCamera);
+    return id ? [{ id, label: target ? `tally for camera ${target}` : `tally unit ${id}` }] : [];
+  });
+
+  return sanitizeVenueProfile({
+    name: venue.name,
+    cameras,
+    switcherInputs,
+    screens,
+    tallyUnits,
+    graphicsTemplates: [],
+    hymnPrefixes: [],
+  });
+}
+
 /** Read the venue profile from VENUE_PROFILE_PATH. Returns null when unset or unreadable. */
 export function loadVenueProfile(path: string | undefined): VenueProfile | null {
   if (!path) return null;
   try {
-    return sanitizeVenueProfile(parse(readFileSync(path, "utf8")));
+    const raw = parse(readFileSync(path, "utf8"));
+    const isSiteProfile = !!raw && typeof raw === "object" && "devices" in raw;
+    return isSiteProfile ? fromSiteProfile(raw) : sanitizeVenueProfile(raw);
   } catch {
     return null;
   }
