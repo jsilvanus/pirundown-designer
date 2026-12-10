@@ -7,6 +7,7 @@ import { DesignerSessionStore } from "../core/designer-session.js";
 import { DesignerAgentHandler } from "../core/designer-agent.js";
 import type { RundownItem } from "../schema/rundown-v2.js";
 import type { AppConfig } from "../config.js";
+import { buildHandoff, loadVenueProfile } from "../core/handoff.js";
 
 // Export session store instance so server or tests can access it directly if needed
 export const globalSessionStore = new DesignerSessionStore("messu");
@@ -110,6 +111,33 @@ export const apiRoutes: FastifyPluginAsync<{ config: AppConfig; sessionStore?: D
     }
     return template;
   });
+
+  // "Copy for AI" handoff: venue + service type + schema guide for a frontier chat model
+  fastify.get<{ Querystring: { service?: string; format?: string; download?: string } }>(
+    "/handoff",
+    async (request, reply) => {
+      const { service, format = "json", download } = request.query;
+      if (service && !TEMPLATES.some((t) => t.id === service)) {
+        return reply.code(404).send({ error: `Mallipohjaa ei löydy: ${service}` });
+      }
+      const handoff = buildHandoff({
+        serviceTypeId: service,
+        venue: loadVenueProfile(config.venueProfilePath),
+      });
+      if (format === "markdown" || format === "md") {
+        const body = handoff.parts.join("\n\n---\n\n") + "\n";
+        reply.type("text/markdown; charset=utf-8");
+        if (download === "1" || download === "true") {
+          reply.header(
+            "Content-Disposition",
+            `attachment; filename="pirundown-handoff-${handoff.serviceType.id}.md"`
+          );
+        }
+        return body;
+      }
+      return handoff;
+    }
+  );
 
   // YAML Validation & Variable Warning inspection
   fastify.post<{ Body: { yaml?: string; state?: any } }>("/validate", async (request, reply) => {

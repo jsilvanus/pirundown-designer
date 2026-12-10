@@ -9,6 +9,7 @@ export interface AppConfig {
   piagentUrl: string;
   defaultParish: string;
   preferGateway: boolean;
+  venueProfilePath?: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -23,5 +24,6 @@ export function loadConfig(): AppConfig {
     piagentUrl: (process.env.PIAGENT_URL || "http://localhost:3301").replace(/\/+$/, ""),
     defaultParish: process.env.DEFAULT_PARISH || "Riihimäen Keskuskirkko",
     preferGateway: process.env.PREFER_GATEWAY === "true" || process.env.USE_GATEWAY === "true",
+    venueProfilePath: process.env.VENUE_PROFILE_PATH || undefined,
   };
 }

@@ -13,6 +13,7 @@ import { ServiceInfoModal } from "./components/ServiceInfoModal.js";
 import { SectionList } from "./components/SectionList.js";
 import { YamlEditor } from "./components/YamlEditor.js";
 import { AgentChatPanel } from "./components/AgentChatPanel.js";
+import { HandoffPanel } from "./components/HandoffPanel.js";
 import { VariableWarnings } from "./components/VariableWarnings.js";
 import { LectionaryModal } from "./components/LectionaryModal.js";
 import { StorageModal } from "./components/StorageModal.js";
@@ -614,13 +615,16 @@ export const App: React.FC = () => {
       case "agent":
         return (
           <div className="p-3 h-full overflow-hidden flex flex-col">
-            <AgentChatPanel
-              chatHistory={chatHistory}
-              isThinking={isThinking}
-              onSendMessage={handleSendAgentMessage}
-              onClearHistory={handleClearChatHistory}
-              className="h-full"
-            />
+            <HandoffPanel className="shrink-0" />
+            <div className="flex-1 min-h-0 mt-2">
+              <AgentChatPanel
+                chatHistory={chatHistory}
+                isThinking={isThinking}
+                onSendMessage={handleSendAgentMessage}
+                onClearHistory={handleClearChatHistory}
+                className="h-full"
+              />
+            </div>
           </div>
         );
     }

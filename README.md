@@ -44,7 +44,14 @@ Runs as an HTTP service and visual web editor on port **`3610`**, coordinating w
    - *Messu (Pääjumalanpalvelus)* — Full communion mass.
    - *Sanajumalanpalvelus* — Service of the Word.
 
-6. **Ecosystem Egress**:
+6. **Copy for AI (handoff)**:
+   - The agent column has a *Kopioi ulkoiselle AI:lle* panel: pick a service type, then copy to clipboard or download a `.md` file.
+   - The handoff holds the Rundown v2 schema guide, the venue specification (cameras, presets, switcher inputs, screens, graphics templates, hymnal prefixes, tally units), and the outline of the chosen service type.
+   - Paste it into ChatGPT or an enterprise Copilot together with a handwritten service plan, and ask for one YAML file. Check the result with `POST /api/v1/validate`.
+   - Venue data comes from the YAML file in `VENUE_PROFILE_PATH` (kept outside the repo). Only the fields listed in `src/core/handoff.ts` are copied, and IP addresses, URLs and secret-like values are dropped. Without the file, the standard defaults are used.
+   - API: `GET /api/v1/handoff?service=<id>` (JSON with `parts`), or `&format=markdown&download=1` for the `.md` file.
+
+7. **Ecosystem Egress**:
    - Direct HTTP Push: `POST http://localhost:3400/api/v1/rundown/load` directly into running `pirundown` service.
    - YAML export and download.
    - Copy to clipboard.
