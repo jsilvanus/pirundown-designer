@@ -36,7 +36,8 @@
   "files": [
     "dist",
     "bin",
-    "ui/dist"
+    "ui/dist",
+    "openapi"
   ],
   "pi": {
     "service": "pirundown-designer",
