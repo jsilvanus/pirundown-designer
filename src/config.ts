@@ -1,4 +1,8 @@
+import { readAccessConfig, type AccessConfig } from "./access.js";
+
 export interface AppConfig {
+  /** Access levels (docs/access-levels). */
+  access?: AccessConfig | undefined;
   port: number;
   host: string;
   pirundownUrl: string;
@@ -14,6 +18,7 @@ export interface AppConfig {
 
 export function loadConfig(): AppConfig {
   return {
+    access: readAccessConfig(process.env, "PIRUNDOWN_DESIGNER"),
     port: parseInt(process.env.PORT || "3610", 10),
     host: process.env.HOST || "0.0.0.0",
     pirundownUrl: (process.env.PIRUNDOWN_URL || "http://localhost:3400").replace(/\/+$/, ""),

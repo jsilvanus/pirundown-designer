@@ -1,3 +1,4 @@
+import { decide, normalizePattern, PUBLIC_ROUTES } from "./access.js";
 import fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
@@ -18,6 +19,26 @@ export async function createServer(config: AppConfig): Promise<FastifyInstance> 
     origin: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
   });
+
+  // Access levels (docs/access-levels in piecosystem). `off` serves everything as before.
+  const access = config.access ?? { mode: "off" as const, keys: [] };
+  if (access.mode !== "off") {
+    app.addHook("onRequest", async (req, reply) => {
+      if (req.method === "OPTIONS") return; // CORS preflight carries no token
+      const raw = req.routeOptions?.url ?? (req.url.split("?")[0] ?? "");
+      // The designer page and its static assets stay open; only the API is classed.
+      if (req.method === "GET" && !raw.startsWith("/api")) return;
+      const pattern = normalizePattern(raw);
+      if (PUBLIC_ROUTES.has(`${req.method} ${pattern}`)) return;
+      const decision = decide(req.method, pattern, req.headers.authorization, access.keys);
+      if (decision.allowed) return;
+      if (access.mode === "log") {
+        req.log.warn({ event: "access_would_refuse", route: `${req.method} ${pattern}`, required: decision.required, presented: decision.presented ?? null });
+        return;
+      }
+      return reply.code(decision.status).send({ error: decision.status === 401 ? "Unauthorized" : "Forbidden" });
+    });
+  }
 
   // Health & Ecosystem Status (Pi ecosystem standard: GET /health)
   app.get("/health", async () => {
